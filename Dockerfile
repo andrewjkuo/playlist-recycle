@@ -2,9 +2,9 @@ FROM node:16 as build-stage
 
 WORKDIR /app
 
-COPY package.json ./
+COPY package.json package-lock.json ./
 
-RUN npm install
+RUN npm ci
 
 # Copy the rest of your application code
 COPY src src
