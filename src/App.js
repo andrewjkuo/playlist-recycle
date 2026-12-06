@@ -8,6 +8,7 @@ import './App.css';
 import Home from './pages/Home'
 import Editor from './pages/Editor'
 import Error from './pages/Error'
+import Pageviews from './components/Pageviews'
 
 function App() {
   const [playlistIds, setPlaylistIds] = useState([])
@@ -22,6 +23,7 @@ function App() {
       </a>
       <div className="main_app">
         <Router>
+          <Pageviews />
           <Routes>
             <Route path="/" element={<Home
               setPlaylistIds={setPlaylistIds}
