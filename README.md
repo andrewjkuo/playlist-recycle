@@ -4,7 +4,7 @@ Don't send your old playlists to landfill! The **Spotify Playlist Recycling Plan
 
 If you're anything like me, you've got thousands of songs floating around in a bunch of Spotify playlists with titles like "**GUD S0NGZ 2k18**". You know there are some forgotten gems in all that mess but it would take ages to find them...
 
-At the heart of this tool is a custom algorithm that uses Spotify's **5000+** unique genres to identify similar artists. E.g. If you want to listen to some tracks that sound like The Stooges and The Ramones, just plug in those artists, adjust a few settings and your playlist will be ready before you can say "The KKK Took My Baby Away".
+At the heart of this tool is a custom algorithm that uses Spotify's genre tags to identify similar artists. E.g. If you want to listen to some tracks that sound like The Stooges and The Ramones, just plug in those artists, adjust a few settings and your playlist will be ready before you can say "The KKK Took My Baby Away".
 
 **Please Note**: This tool will only use tracks from your existing playlists and **DOES NOT** suggest new music. If this is functionality you are looking for, I would suggest using Spotify's recommendation algorithm. It's pretty good!
 

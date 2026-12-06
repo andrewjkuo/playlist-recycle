@@ -1,80 +1,62 @@
 import './Settings.css'
-import {useState} from 'react'
+import {useMemo, useState} from 'react'
 import Select from 'react-select'
 import { Slider, RangeSlider } from './Slider'
 import CheckBox from './CheckBox'
+import ArtistMatches, { matchArtists } from './ArtistMatches'
 
-function compare( variable ) {
-  return function (a, b) {
-    if (typeof a[variable] === 'string') {
-      if ( a[variable].toLowerCase() < b[variable].toLowerCase() ){
-        return -1;
-      }
-      if ( a[variable].toLowerCase() > b[variable].toLowerCase() ){
-        return 1;
-      }
-      return 0;
-    } else {
-      if ( a[variable] < b[variable] ){
-        return -1;
-      }
-      if ( a[variable] > b[variable] ){
-        return 1;
-      }
-      return 0;
-    }
-  }
+function compareText(first, second) {
+  const a = first.toLowerCase()
+  const b = second.toLowerCase()
+  if (a < b) return -1
+  if (a > b) return 1
+  return 0
 }
 
-const playlistGen = ({tracks, artists, genres, explicit, minKeepYear, maxKeepYear, simAgg, keepArt, keepGen, setOutPlay}) => {
-  var outGen = [...keepGen]
-  const thresh = Math.sqrt(artists.length) * simAgg * simAgg
-  keepArt.forEach(artist => {
-    var artGens = genres.filter(itm => itm.id === artist)
-    outGen.push(artGens.filter(itm => itm.genre_count <= thresh).map(itm => itm.genre))
-  })
-  outGen = [...new Set(outGen.flat())]
-  const outArt = [...new Set([...genres.filter(gen => outGen.includes(gen.genre)).map(itm => itm.id), ...keepArt])]
-  const outTracks = tracks.filter(track => 
-    (
-      (track.artists.map(itm => itm.id).some(itm => outArt.includes(itm))) ||
-      (keepArt.length + keepGen.length === 0)
-    ) &&
-    (!track.explicit || explicit) &&
-    (track.release_date >= minKeepYear) &&
-    (track.release_date <= maxKeepYear)
-  ).map(itm => ({...itm, ...{main_artist: itm['artists'][0]['name']}}))
-  setOutPlay(
-    outTracks
-    .sort(compare('name'))
-    .sort(compare('release_date'))
-    .sort(compare('main_artist'))
+const playlistGen = (tracks, sources, includeAll, setOutPlay) => {
+  const outTracks = tracks.filter(track => includeAll || track.artists.some(artist => sources.has(artist.id)))
+  outTracks.sort((a, b) =>
+    compareText(a.artists[0].name, b.artists[0].name) ||
+    a.release_date - b.release_date || compareText(a.name, b.name)
   )
+  setOutPlay(outTracks)
 }
 
-const Settings = ({ tracks, artists, genres, setOutPlay }) => {
+const Settings = ({ tracks, artists, genres, tagsById, setOutPlay }) => {
   const [explicit, setExplicit] = useState(true)
-  const minYear = Math.min(...tracks.map(track => track.release_date))
-  const maxYear = Math.max(...tracks.map(track => track.release_date))
+  const [minYear, maxYear] = useMemo(() => {
+    let min = Infinity
+    let max = -Infinity
+    for (const track of tracks) {
+      if (track.release_date == null) continue
+      min = Math.min(min, track.release_date)
+      max = Math.max(max, track.release_date)
+    }
+    return [min, max]
+  }, [tracks])
   const [minKeepYear, setMinKeepYear] = useState(minYear)
   const [maxKeepYear, setMaxKeepYear] = useState(maxYear)
   const [simAgg, setSimAgg] = useState(1.1)
   const [keepArt, setKeepArt] = useState([])
   const [keepGen, setKeepGen] = useState([])
 
-  const artistOpts = artists.map(artist => ({
+  const artistOpts = useMemo(() => artists.map(artist => ({
     value: artist.id, label: artist.name
-  })).sort( compare('label') )
+  })).sort((a, b) => compareText(a.label, b.label)), [artists])
 
-  const genreOpts = genres
-    .map(genre => ({
-      value: genre.genre, label: genre.genre+' ('+genre.genre_count+' artists)'
-    }))
-    .filter((value, index, self) => 
-      self.findIndex(t => t.value === value.value) === index
-    )
-    .sort( compare('label') )
+  const genreOpts = useMemo(() => {
+    const counts = new Map(genres.map(row => [row.genre, row.genre_count]))
+    return Array.from(counts, ([value, count]) => ({
+      value, label: value + ' (' + count + ' artists)'
+    })).sort((a, b) => compareText(a.label, b.label))
+  }, [genres])
 
+  const threshold = Math.sqrt(artists.length) * simAgg * simAgg
+  const sources = matchArtists(genres, keepArt, keepGen, threshold)
+  const fullYearRange = minKeepYear === minYear && maxKeepYear === maxYear
+  const eligible = tracks.filter(track => (!track.explicit || explicit) &&
+    (track.release_date == null ? fullYearRange :
+      track.release_date >= minKeepYear && track.release_date <= maxKeepYear))
 
   return (
     <div id="settings">
@@ -95,12 +77,12 @@ const Settings = ({ tracks, artists, genres, setOutPlay }) => {
               Only tracks released in this period will be included.
             </span>
           </div>
-          <RangeSlider
+          {minYear < maxYear ? <RangeSlider
             min={minYear}
             max={maxYear}
             setMinKeepYear={setMinKeepYear}
             setMaxKeepYear={setMaxKeepYear}
-          />
+          /> : <p>{Number.isFinite(minYear) ? minYear : 'Unknown release years'}</p>}
         </div>
         <div id="similar_slider">
           <div className="tooltip tooltip_r">
@@ -131,6 +113,7 @@ const Settings = ({ tracks, artists, genres, setOutPlay }) => {
         </span>
       </div>
       <Select
+        aria-label="Artists"
         options={artistOpts}
         isMulti={true}
         onChange={data => {setKeepArt(data.map(itm => itm.value))}}
@@ -139,19 +122,20 @@ const Settings = ({ tracks, artists, genres, setOutPlay }) => {
       <div className="tooltip tooltip_l">
         <p className="widget_title">Genres</p>
         <span className="tooltiptext tooltiptext_l">
-          It's usually best to leave this field blank. 
-          Spotify has over 5000 unique genres but if you
-          want to include a few specific ones you can
-          add them here.
+          Choose a genre to include artists who share it. This list shows
+          genres Spotify returned for at least two artists in your import.
         </span>
       </div>
       <Select
+        aria-label="Genres"
         options={genreOpts}
         isMulti={true}
         onChange={data => {setKeepGen(data.map(itm => itm.value))}}
         className="select_box"
       />
-      <button onClick={() => playlistGen({tracks, artists, genres, explicit, minKeepYear, maxKeepYear, simAgg, keepArt, keepGen, setOutPlay})}>Generate Playlist</button>
+      {keepArt.length > 0 && <ArtistMatches artists={artists} tagsById={tagsById} keepArt={keepArt}
+        keepGen={keepGen} threshold={threshold} sources={sources} tracks={eligible} />}
+      <button onClick={() => playlistGen(eligible, sources, !keepArt.length && !keepGen.length, setOutPlay)}>Generate Playlist</button>
     </div>
   )
 }

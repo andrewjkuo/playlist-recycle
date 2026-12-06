@@ -5,6 +5,23 @@ import { getPlaylists } from '../services/spotify'
 const Playlists = ({ code, setPlaylistIds }) => {
   const [playlists, setPlaylists] = useState([])
 
+  const [loading, setLoading] = useState(false)
+  const [message, setMessage] = useState('')
+  const canImport = p => Boolean(p.items || p.tracks)
+  async function load() {
+    setLoading(true)
+    setMessage('')
+    try {
+      const data = await getPlaylists(code)
+      setPlaylists(data.map(p => ({...p, include: false})))
+      if (!data.length) setMessage('Spotify returned no playlists.')
+    } catch (error) {
+      setMessage(error.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const updateInclude = (id) => {
     const playlist = playlists.find(p => p.id === id)
     const changedPlaylist = { ...playlist, include: !playlist.include}
@@ -26,7 +43,7 @@ const Playlists = ({ code, setPlaylistIds }) => {
         <p>
           Select all of the playlists that you would like to recycle.
         </p>
-        <button onClick={() => setPlaylists(playlists.map(p => ({...p, ...{include: true}})))}>Select All</button>
+        <button onClick={() => setPlaylists(playlists.map(p => ({...p, include: canImport(p)})))}>Select All</button>
         <button onClick={() => setPlaylists(playlists.map(p => ({...p, ...{include: false}})))} id="deselect-btn">Deselect All</button>
         <div className="playlist_container">
           <table>
@@ -44,6 +61,7 @@ const Playlists = ({ code, setPlaylistIds }) => {
                   <td>
                     <input
                       type="checkbox"
+                      disabled={!canImport(playlist)}
                       checked={playlist['include']}
                       onChange={() => updateInclude(playlist['id'])}
                     >
@@ -51,7 +69,7 @@ const Playlists = ({ code, setPlaylistIds }) => {
                   </td>
                   <td>{playlist['name']}</td>
                   <td>{playlist['description']}</td>
-                  <td>{playlist['tracks']['total']}</td>
+                  <td>{(playlist.items || playlist.tracks)?.total ?? 'Unavailable'}</td>
                 </tr>
               )}
             </tbody>
@@ -67,7 +85,10 @@ const Playlists = ({ code, setPlaylistIds }) => {
     )
   } else {
     return (
-      <button onClick={() => getPlaylists(code, setPlaylists)}>Get Playlists</button>
+      <div>
+        <button disabled={loading} onClick={load}>{loading ? 'Loading playlists…' : 'Get Playlists'}</button>
+        {message && <p role="status">{message}</p>}
+      </div>
     )
   }
 }

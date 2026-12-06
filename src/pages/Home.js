@@ -5,6 +5,15 @@ import Playlists from '../components/Playlists'
 import Login from '../components/Login'
 import { exchangeCodeForAccessToken, getStoredAccessToken } from '../services/auth'
 
+const genreNote = (
+  <p>
+    <strong>A heads-up about genre matching.</strong> Spotify changed its API, and
+    even some well-known artists now come back without genre tags. Their songs
+    can still go in your mix, but picking those artists may turn up fewer
+    related tracks than it used to.
+  </p>
+)
+
 const Home = ({ setPlaylistIds, code, setCode }) => {
   const [authError, setAuthError] = useState()
 
@@ -44,6 +53,7 @@ const Home = ({ setPlaylistIds, code, setCode }) => {
       <div className="page">
         <h1>Playlists</h1>
         <Profile code={code} />
+        {genreNote}
         <Playlists code={code} setPlaylistIds={setPlaylistIds} />
       </div>
     );
@@ -67,13 +77,14 @@ const Home = ({ setPlaylistIds, code, setCode }) => {
         </p>
         <p>   
           At the heart of this tool is a custom algorithm that
-          uses Spotify's <b>5000+</b> unique genres to identify
+          uses Spotify's genre tags to identify
           similar artists. E.g. If you want to listen to some
           tracks that sound like The Stooges and The Ramones, just
           plug in those artists, adjust a few settings and your
           playlist will be ready before you can say "The KKK Took My
           Baby Away".
         </p>
+        {genreNote}
         <p>
           <b>Please Note</b>: This tool will only use tracks from your existing
           playlists and <b>DOES NOT</b> suggest new music. If this is
@@ -85,7 +96,7 @@ const Home = ({ setPlaylistIds, code, setCode }) => {
         <ol>
           <li>
             <b>Select your pre-loved playlists: </b>
-            You can choose any playlist you follow or have created.
+            Select the playlists you want to recycle from the list Spotify makes available.
           </li>
           <li>
             <b>Customise your settings: </b>
